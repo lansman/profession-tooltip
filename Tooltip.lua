@@ -5,7 +5,7 @@
 --                                      and where to get the recipe            (extras)
 --   3. Reagent                       – which recipes use it                  (core feature)
 --   4. Darkmoon Faire turn-in        – amount and reward of the quest        (extras)
--- Finished lines are cached per item and Shift state, since tooltips (e.g. in bags)
+-- Finished lines are cached per item and Ctrl state, since tooltips (e.g. in bags)
 -- are rebuilt very often.
 local _, ns = ...
 local L = ns.L
@@ -33,7 +33,7 @@ local UNLIMITED = math.huge
 -- ----------------------------------------------------------------------------
 -- Cache
 -- ----------------------------------------------------------------------------
-local cache = {} -- [itemID] = { [1|2] = { lines = {...} | false, time = n } }  (2 = with Shift)
+local cache = {} -- [itemID] = { [1|2] = { lines = {...} | false, time = n } }  (2 = with Ctrl)
 
 local function ClearCache()
     wipe(cache)
@@ -405,8 +405,8 @@ end
 -- ----------------------------------------------------------------------------
 -- Section 3: reagent
 -- ----------------------------------------------------------------------------
--- Appends the lines of a displayed profession. Returns: wantShiftHint, hasKnown
-local function AddProfessionGroup(lines, itemID, professionID, spells, shift)
+-- Appends the lines of a displayed profession. Returns: wantCtrlHint, hasKnown
+local function AddProfessionGroup(lines, itemID, professionID, spells, ctrl)
     local db = ns.db
     local profession = ns.GetProfession(professionID)
     local rank, maxRank = ns.GetProfessionRank(professionID)
@@ -433,9 +433,9 @@ local function AddProfessionGroup(lines, itemID, professionID, spells, shift)
     end
 
     local wantHint = false
-    local limit = (shift or db.maxLinesPerProfession == 0) and UNLIMITED or db.maxLinesPerProfession
+    local limit = (ctrl or db.maxLinesPerProfession == 0) and UNLIMITED or db.maxLinesPerProfession
     local shown, trivialHidden = 0, 0
-    local hideTrivial = db.hideTrivialKnownOnShift and not shift and hasSkillupKnown
+    local hideTrivial = db.hideTrivialKnownOnShift and not ctrl and hasSkillupKnown
     local grouped = db.groupByKnown
 
     local function AddOverflow(count)
@@ -488,7 +488,7 @@ local function AddProfessionGroup(lines, itemID, professionID, spells, shift)
         if grouped then
             lines[#lines + 1] = SECTION_UNKNOWN .. " " .. Colorize(COLOR_TOO_HIGH, L["SECTION_UNKNOWN"])
         end
-        if db.unknownOnlyOnShift and not shift then
+        if db.unknownOnlyOnShift and not ctrl then
             lines[#lines + 1] = "   " .. Colorize(COLOR_UNKNOWN, string.format(L["UNKNOWN_COUNT"], #unknown))
             wantHint = true
         else
@@ -506,7 +506,7 @@ local function AddProfessionGroup(lines, itemID, professionID, spells, shift)
     return wantHint, #known > 0
 end
 
-local function AddIngredientSection(lines, itemID, shift)
+local function AddIngredientSection(lines, itemID, ctrl)
     local spells = ns.GetRecipesForItem(itemID)
     if not spells then return end
     local db = ns.db
@@ -532,13 +532,13 @@ local function AddIngredientSection(lines, itemID, shift)
     end
     if #order == 0 and #others == 0 then return end
 
-    local wantShiftHint, wantScanHint = false, false
+    local wantCtrlHint, wantScanHint = false, false
     for index, professionID in ipairs(order) do
         if index > 1 and db.detailed and db.spacing then
             lines[#lines + 1] = " "
         end
-        local wantHint, hasKnown = AddProfessionGroup(lines, itemID, professionID, groups[professionID], shift)
-        wantShiftHint = wantShiftHint or wantHint
+        local wantHint, hasKnown = AddProfessionGroup(lines, itemID, professionID, groups[professionID], ctrl)
+        wantCtrlHint = wantCtrlHint or wantHint
         -- Hint only while neither a scan nor IsSpellKnown has found anything for an own profession
         if ns.HasProfession(professionID) and not ns.char.scanned[professionID] and not hasKnown then
             wantScanHint = true
@@ -559,7 +559,7 @@ local function AddIngredientSection(lines, itemID, shift)
     if wantScanHint and db.showHints then
         lines[#lines + 1] = Colorize(COLOR_HINT, L["HINT_SCAN"])
     end
-    if wantShiftHint and not shift and db.showHints then
+    if wantCtrlHint and not ctrl and db.showHints then
         lines[#lines + 1] = Colorize(COLOR_HINT, L["HINT_SHIFT"])
     end
 end
@@ -591,7 +591,7 @@ end
 -- ----------------------------------------------------------------------------
 -- Assembly
 -- ----------------------------------------------------------------------------
-local function BuildLines(itemID, shift)
+local function BuildLines(itemID, ctrl)
     local db = ns.db
     local lines = {}
     local function Section(add, ...)
@@ -612,7 +612,7 @@ local function BuildLines(itemID, shift)
     elseif db.showCraftCost then
         Section(AddCraftCostSection, itemID)
     end
-    Section(AddIngredientSection, itemID, shift)
+    Section(AddIngredientSection, itemID, ctrl)
     if db.showDarkmoon then
         Section(AddDarkmoonSection, itemID)
     end
@@ -622,7 +622,7 @@ end
 -- Appends the lines to a tooltip. Returns: true if anything was appended.
 function ns.AddTooltipLines(tooltip, itemID)
     if not itemID then return false end
-    local slot = IsShiftKeyDown() and 2 or 1
+    local slot = IsControlKeyDown() and 2 or 1
     local entry = cache[itemID]
     if not entry then
         entry = {}
@@ -643,9 +643,9 @@ function ns.AddTooltipLines(tooltip, itemID)
     return true
 end
 
--- Shift changes the content -> rebuild the open item tooltips immediately
+-- Ctrl changes the content -> rebuild the open item tooltips immediately
 ns.RegisterEvent("MODIFIER_STATE_CHANGED", function(_, key)
-    if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+    if key ~= "LCTRL" and key ~= "RCTRL" then return end
     RefreshItemTooltips()
 end)
 

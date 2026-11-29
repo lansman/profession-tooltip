@@ -680,7 +680,7 @@ end
 
 ns.On("SETTINGS_CHANGED", Refresh)
 ns.On("DATA_CHANGED", Refresh)
--- Update the preview live: Shift key and item data loaded later
+-- Update the preview live: Ctrl key and item data loaded later
 local function RenderPreview()
     if window and window:IsShown() then
         window.preview.Render()
